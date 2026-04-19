@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERSION=$(curl -fsSL "https://api.github.com/repos/nuri-yoo/branch-watch/releases/latest" | grep '"tag_name"' | sed 's/.*"tag_name": "\(.*\)".*/\1/')
+
+OS=$(uname -s)
+ARCH=$(uname -m)
+
+case "$OS" in
+  Darwin)
+    case "$ARCH" in
+      arm64)  TARGET="aarch64-apple-darwin" ;;
+      x86_64) TARGET="x86_64-apple-darwin" ;;
+      *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+    esac
+    ;;
+  Linux)
+    case "$ARCH" in
+      aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
+      x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
+      *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+    esac
+    ;;
+  *)
+    echo "Unsupported OS: $OS" >&2
+    exit 1
+    ;;
+esac
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/gh-branch-watch"
+BIN="$CACHE_DIR/bw-$VERSION"
+
+if [[ ! -x "$BIN" ]]; then
+  mkdir -p "$CACHE_DIR"
+  URL="https://github.com/nuri-yoo/branch-watch/releases/download/${VERSION}/branch-watch-${VERSION}-${TARGET}.tar.gz"
+  TMP=$(mktemp -d)
+  curl -fsSL "$URL" | tar xz -C "$TMP"
+  mv "$TMP/bw" "$BIN"
+  chmod +x "$BIN"
+  rm -rf "$TMP"
+fi
+
+exec "$BIN" "$@"
